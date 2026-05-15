@@ -5,7 +5,7 @@ const Task = require('../models/Task');
 // @access  Public
 const getTasks = async (req, res, next) => {
   try {
-    const tasks = await Task.find();
+    const tasks = await Task.find({ user: req.user.id });
     res.status(200).json(tasks);
   } catch (error) {
     next(error);
@@ -23,6 +23,7 @@ const createTask = async (req, res, next) => {
     }
 
     const task = await Task.create({
+      user: req.user.id,
       title: req.body.title,
       project: req.body.project,
       priority: req.body.priority,
@@ -49,6 +50,18 @@ const updateTask = async (req, res, next) => {
       throw new Error('Task not found');
     }
 
+    // Check for user
+    if (!req.user) {
+      res.status(401);
+      throw new Error('User not found');
+    }
+
+    // Make sure the logged in user matches the task user
+    if (task.user.toString() !== req.user.id) {
+      res.status(401);
+      throw new Error('User not authorized');
+    }
+
     const updatedTask = await Task.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
     });
@@ -69,6 +82,18 @@ const deleteTask = async (req, res, next) => {
     if (!task) {
       res.status(404);
       throw new Error('Task not found');
+    }
+
+    // Check for user
+    if (!req.user) {
+      res.status(401);
+      throw new Error('User not found');
+    }
+
+    // Make sure the logged in user matches the task user
+    if (task.user.toString() !== req.user.id) {
+      res.status(401);
+      throw new Error('User not authorized');
     }
 
     await task.deleteOne();

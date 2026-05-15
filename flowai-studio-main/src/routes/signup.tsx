@@ -1,30 +1,45 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { FaGoogle, FaGithub, FaApple } from "react-icons/fa";
 import { HiOutlineCheckCircle } from "react-icons/hi2";
 import { Logo } from "@/components/app-shell";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/signup")({
   component: SignupPage,
   head: () => ({ meta: [{ title: "Create your account — TaskFlow AI" }] }),
 });
 
-function strength(pw: string) {
-  let s = 0;
-  if (pw.length >= 8) s++;
-  if (/[A-Z]/.test(pw)) s++;
-  if (/\d/.test(pw)) s++;
-  if (/[^A-Za-z0-9]/.test(pw)) s++;
-  return s;
-}
-
 function SignupPage() {
-  const [pw, setPw] = useState("");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [agree, setAgree] = useState(false);
-  const sc = useMemo(() => strength(pw), [pw]);
-  const labels = ["Too weak", "Weak", "Okay", "Strong", "Excellent"];
-  const colors = ["bg-destructive", "bg-destructive", "bg-warning", "bg-cyan", "bg-success"];
+
+  const { signup } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!agree) {
+      setError("Please agree to the Terms and Privacy Policy");
+      return;
+    }
+    
+    setError("");
+    setLoading(true);
+    try {
+      await signup({ name, email, password });
+      navigate({ to: "/dashboard" });
+    } catch (err: any) {
+      setError(err.message || "Signup failed");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
@@ -49,47 +64,60 @@ function SignupPage() {
             <div className="h-px flex-1 bg-border" /> or with email <div className="h-px flex-1 bg-border" />
           </div>
 
-          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs text-muted-foreground">First name</label>
-                <input className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" placeholder="Aria" />
+          <form className="space-y-4" onSubmit={handleSubmit}>
+            {error && (
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
+                {error}
               </div>
-              <div>
-                <label className="text-xs text-muted-foreground">Last name</label>
-                <input className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" placeholder="Mehta" />
-              </div>
+            )}
+            <div>
+              <label className="text-xs text-muted-foreground">Full name</label>
+              <input 
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" 
+                placeholder="Aria Mehta" 
+              />
             </div>
             <div>
               <label className="text-xs text-muted-foreground">Work email</label>
-              <input type="email" className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" placeholder="you@company.com" />
+              <input 
+                type="email" 
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" 
+                placeholder="you@company.com" 
+              />
             </div>
             <div>
               <label className="text-xs text-muted-foreground">Password</label>
               <input
                 type="password"
-                value={pw}
-                onChange={(e) => setPw(e.target.value)}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50"
-                placeholder="At least 8 characters"
+                placeholder="At least 6 characters"
               />
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
-                {[0, 1, 2, 3].map(i => (
-                  <div key={i} className={`h-1.5 rounded-full ${i < sc ? colors[sc] : "bg-border"}`} />
-                ))}
-              </div>
-              {pw && <p className="mt-1.5 text-xs text-muted-foreground">{labels[sc]}</p>}
             </div>
             <label className="flex items-start gap-2 text-xs text-muted-foreground">
-              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 accent-[oklch(0.66_0.21_285)]" />
+              <input 
+                type="checkbox" 
+                checked={agree} 
+                onChange={(e) => setAgree(e.target.checked)} 
+                className="mt-0.5 accent-[oklch(0.66_0.21_285)]" 
+              />
               I agree to the <a href="#" className="text-foreground hover:underline">Terms</a> and <a href="#" className="text-foreground hover:underline">Privacy Policy</a>.
             </label>
-            <Link
-              to="/dashboard"
-              className="block text-center w-full rounded-xl bg-gradient-primary py-2.5 text-sm font-medium text-primary-foreground shadow-glow hover:opacity-95 transition"
+            <button
+              type="submit"
+              disabled={loading}
+              className="block text-center w-full rounded-xl bg-gradient-primary py-2.5 text-sm font-medium text-primary-foreground shadow-glow hover:opacity-95 transition disabled:opacity-50"
             >
-              Create account
-            </Link>
+              {loading ? "Creating account..." : "Create account"}
+            </button>
           </form>
         </motion.div>
       </div>

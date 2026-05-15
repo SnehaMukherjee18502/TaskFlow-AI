@@ -7,6 +7,7 @@ import {
 } from "react-icons/hi2";
 import { AppShell } from "@/components/app-shell";
 import { MotionCard } from "@/components/ui-card";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/settings")({
   component: () => <AppShell><Settings /></AppShell>,
@@ -37,6 +38,7 @@ function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean
 }
 
 function Settings() {
+  const { user } = useAuth();
   const [active, setActive] = useState<typeof sections[number]["id"]>("profile");
   const [notifs, setNotifs] = useState({ email: true, push: false, mentions: true, weekly: true });
   const [theme, setTheme] = useState<"dark" | "midnight" | "violet">("dark");
@@ -68,17 +70,17 @@ function Settings() {
             <MotionCard>
               <h3 className="font-semibold">Profile</h3>
               <div className="mt-5 flex items-center gap-4">
-                <div className="h-16 w-16 rounded-2xl bg-gradient-primary grid place-items-center text-lg font-semibold text-white shadow-glow">AM</div>
+                <div className="h-16 w-16 rounded-2xl bg-gradient-primary grid place-items-center text-lg font-semibold text-white shadow-glow uppercase">
+                  {user?.name?.charAt(0) || 'U'}
+                </div>
                 <div className="flex gap-2">
                   <button className="rounded-xl glass px-3 py-2 text-sm hover:bg-surface-2">Upload</button>
                   <button className="rounded-xl px-3 py-2 text-sm text-muted-foreground hover:text-foreground">Remove</button>
                 </div>
               </div>
               <div className="mt-6 grid sm:grid-cols-2 gap-4">
-                <Field label="Full name" value="Aria Mehta" />
-                <Field label="Display name" value="Aria" />
-                <Field label="Email" value="aria@taskflow.ai" />
-                <Field label="Role" value="Product Designer" />
+                <Field label="Full name" value={user?.name || ""} />
+                <Field label="Email" value={user?.email || ""} />
               </div>
               <div className="mt-6 flex justify-end">
                 <button className="rounded-xl bg-gradient-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-glow">Save changes</button>

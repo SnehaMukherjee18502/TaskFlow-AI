@@ -98,9 +98,13 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   );
 }
 
+import { useAuth } from "@/hooks/use-auth";
+
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const { user, logout } = useAuth();
+  
   return (
     <header className="sticky top-0 z-30 h-16 border-b border-border/60 bg-background/70 backdrop-blur-xl">
       <div className="flex h-full items-center gap-3 px-4 sm:px-6">
@@ -156,8 +160,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
               onClick={() => setProfileOpen(v => !v)}
               className="flex items-center gap-2 pl-1 pr-2 py-1 rounded-xl hover:bg-surface transition"
             >
-              <div className="h-8 w-8 rounded-lg bg-gradient-primary grid place-items-center text-xs font-semibold text-white">
-                U
+              <div className="h-8 w-8 rounded-lg bg-gradient-primary grid place-items-center text-xs font-semibold text-white uppercase">
+                {user?.name?.charAt(0) || 'U'}
               </div>
               <HiChevronDown className="h-4 w-4 text-muted-foreground" />
             </button>
@@ -170,13 +174,19 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
                   className="absolute right-0 mt-2 w-56 glass-strong rounded-2xl shadow-elegant overflow-hidden"
                 >
                   <div className="px-4 py-3 border-b border-border/60">
-                    <p className="text-sm font-medium">Workspace User</p>
-                    <p className="text-xs text-muted-foreground">user@taskflow.ai</p>
+                    <p className="text-sm font-medium truncate">{user?.name || 'Workspace User'}</p>
+                    <p className="text-xs text-muted-foreground truncate">{user?.email || 'user@taskflow.ai'}</p>
                   </div>
                   <div className="py-1 text-sm">
                     {["Profile", "Workspace", "Billing"].map(i => (
                       <Link key={i} to="/settings" className="block px-4 py-2 hover:bg-surface-2 transition">{i}</Link>
                     ))}
+                    <button 
+                      onClick={() => logout()}
+                      className="w-full text-left px-4 py-2 hover:bg-surface-2 text-destructive transition"
+                    >
+                      Sign out
+                    </button>
                   </div>
                 </motion.div>
               )}
@@ -188,9 +198,38 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
   );
 }
 
+import { useEffect } from "react";
+import { useNavigate } from "@tanstack/react-router";
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && !user && location.pathname !== '/' && location.pathname !== '/login' && location.pathname !== '/signup') {
+      navigate({ to: '/login' });
+    }
+  }, [user, loading, location.pathname, navigate]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 rounded-2xl bg-gradient-primary animate-pulse grid place-items-center">
+            <HiOutlineSparkles className="h-6 w-6 text-white" />
+          </div>
+          <p className="text-sm text-muted-foreground animate-pulse">Syncing workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && location.pathname !== '/' && location.pathname !== '/login' && location.pathname !== '/signup') {
+    return null; // Will redirect via useEffect
+  }
+
   return (
     <div className="flex min-h-screen bg-background">
       <Sidebar open={open} onClose={() => setOpen(false)} />

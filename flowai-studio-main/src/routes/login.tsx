@@ -10,8 +10,34 @@ export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in — TaskFlow AI" }] }),
 });
 
+import { useAuth } from "@/hooks/use-auth";
+import { useNavigate } from "@tanstack/react-router";
+
 function LoginPage() {
   const [show, setShow] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    
+    try {
+      await login({ email, password });
+      navigate({ to: "/dashboard" });
+    } catch (err: any) {
+      setError(err.message || "Invalid credentials");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       {/* Left visual */}
@@ -57,10 +83,22 @@ function LoginPage() {
             <div className="h-px flex-1 bg-border" /> or continue with email <div className="h-px flex-1 bg-border" />
           </div>
 
-          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <form className="space-y-4" onSubmit={handleSubmit}>
+            {error && (
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs">
+                {error}
+              </div>
+            )}
             <div>
               <label className="text-xs text-muted-foreground">Email</label>
-              <input type="email" placeholder="you@company.com" className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" />
+              <input 
+                type="email" 
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@company.com" 
+                className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" 
+              />
             </div>
             <div>
               <div className="flex items-center justify-between">
@@ -68,18 +106,26 @@ function LoginPage() {
                 <a href="#" className="text-xs text-muted-foreground hover:text-foreground">Forgot?</a>
               </div>
               <div className="relative">
-                <input type={show ? "text" : "password"} placeholder="••••••••" className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" />
+                <input 
+                  type={show ? "text" : "password"} 
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••" 
+                  className="mt-1.5 w-full rounded-xl bg-surface border border-border/60 px-3 py-2.5 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50" 
+                />
                 <button type="button" onClick={() => setShow(s => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
                   {show ? <HiOutlineEyeSlash className="h-4 w-4" /> : <HiOutlineEye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
-            <Link
-              to="/dashboard"
-              className="block text-center w-full rounded-xl bg-gradient-primary py-2.5 text-sm font-medium text-primary-foreground shadow-glow hover:opacity-95 transition"
+            <button
+              type="submit"
+              disabled={loading}
+              className="block text-center w-full rounded-xl bg-gradient-primary py-2.5 text-sm font-medium text-primary-foreground shadow-glow hover:opacity-95 transition disabled:opacity-50"
             >
-              Sign in
-            </Link>
+              {loading ? "Signing in..." : "Sign in"}
+            </button>
           </form>
         </motion.div>
       </div>

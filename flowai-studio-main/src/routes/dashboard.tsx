@@ -14,6 +14,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, Task } from "@/lib/api";
 import { activity, statusColor, priorityColor } from "@/lib/mock-data";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/dashboard")({
   component: () => <AppShell><Dashboard /></AppShell>,
@@ -21,6 +22,7 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function Dashboard() {
+  const { user } = useAuth();
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ['tasks'],
     queryFn: api.getTasks,
@@ -103,7 +105,7 @@ function Dashboard() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground">Welcome back 👋</p>
+          <p className="text-sm text-muted-foreground">Welcome back, {user?.name || 'User'} 👋</p>
           <h1 className="text-3xl font-display font-semibold tracking-tight">Here's your workspace today</h1>
         </div>
         <button className="self-start sm:self-auto inline-flex items-center gap-2 rounded-xl glass px-4 py-2.5 text-sm hover:bg-surface-2 transition">
