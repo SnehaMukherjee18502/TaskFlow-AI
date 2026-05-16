@@ -40,23 +40,24 @@ This guide provides step-by-step instructions for deploying TaskFlow AI to produ
 3. Select the `flowai-studio-main` folder as the Root Directory.
 4. **Framework Preset:** Vite
 5. Add the following **Environment Variable**:
-   - `VITE_API_URL`: `https://your-render-url.onrender.com/api`
-6. Click **Deploy**.
+   - `VITE_API_URL`: `https://taskflow-ai-production-116c.up.railway.app/api`
+6. **Build & Development Settings**:
+   - Ensure **Output Directory** is set to `dist`.
+7. Click **Deploy**.
 
 ---
 
 ## 4. Final Connection
 Once your Vercel app is deployed:
 1. Copy the Vercel URL (e.g., `https://taskflow-ai.vercel.app`).
-2. Go back to Render Dashboard -> Backend Service -> Environment.
+2. Go back to Railway Dashboard -> Backend Service -> Variables.
 3. Update `FRONTEND_URL` with your Vercel URL.
-4. Render will automatically redeploy.
 
 ---
 
 ## Verification Checklist
-- [ ] Signup/Login works.
-- [ ] AI Task Generation works.
-- [ ] Drag-and-drop state persists.
+- [ ] Signup/Login works (connected to Railway).
+- [ ] AI Task Generation works (via backend).
+- [ ] Drag-and-drop state persists in MongoDB.
 - [ ] Analytics dashboard loads correctly.
-- [ ] Refreshing the page doesn't cause a 404 (handled by `vercel.json`).
+- [ ] Refreshing any page (e.g., /dashboard) works without 404.

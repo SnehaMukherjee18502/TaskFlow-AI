@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'https://taskflow-ai-production-116c.up.railway.app/api';
 
 export interface User {
   _id: string;
@@ -28,84 +28,138 @@ const getHeaders = () => {
   };
 };
 
+const handleResponse = async (res: Response) => {
+  const contentType = res.headers.get('content-type');
+  let data;
+  if (contentType && contentType.includes('application/json')) {
+    data = await res.json();
+  } else {
+    data = { message: await res.text() };
+  }
+
+  if (!res.ok) {
+    // Handle specific status codes
+    if (res.status === 401) {
+      localStorage.removeItem('token');
+      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+      throw new Error('Session expired. Please login again.');
+    }
+    throw new Error(data.message || data.error || `Request failed with status ${res.status}`);
+  }
+  return data;
+};
+
 export const api = {
   // Auth
   signup: async (data: any) => {
-    const res = await fetch(`${API_URL}/auth/signup`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message || 'Signup failed');
-    return json;
+    try {
+      const res = await fetch(`${API_URL}/auth/signup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('Signup error:', error);
+      throw error;
+    }
   },
 
   login: async (data: any) => {
-    const res = await fetch(`${API_URL}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message || 'Login failed');
-    return json;
+    try {
+      const res = await fetch(`${API_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('Login error:', error);
+      throw error;
+    }
   },
 
   getMe: async (): Promise<User> => {
-    const res = await fetch(`${API_URL}/auth/me`, {
-      headers: getHeaders(),
-    });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.message || 'Failed to fetch user');
-    return json.data;
+    try {
+      const res = await fetch(`${API_URL}/auth/me`, {
+        headers: getHeaders(),
+      });
+      const result = await handleResponse(res);
+      return result.data || result;
+    } catch (error: any) {
+      console.error('Get profile error:', error);
+      throw error;
+    }
   },
 
   // Tasks
   getTasks: async (): Promise<Task[]> => {
-    const res = await fetch(`${API_URL}/tasks`, {
-      headers: getHeaders(),
-    });
-    if (!res.ok) throw new Error('Failed to fetch tasks');
-    return res.json();
+    try {
+      const res = await fetch(`${API_URL}/tasks`, {
+        headers: getHeaders(),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('Fetch tasks error:', error);
+      throw error;
+    }
   },
 
   createTask: async (task: Partial<Task>): Promise<Task> => {
-    const res = await fetch(`${API_URL}/tasks`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify(task),
-    });
-    if (!res.ok) throw new Error('Failed to create task');
-    return res.json();
+    try {
+      const res = await fetch(`${API_URL}/tasks`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(task),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('Create task error:', error);
+      throw error;
+    }
   },
 
   updateTask: async (id: string, updates: Partial<Task>): Promise<Task> => {
-    const res = await fetch(`${API_URL}/tasks/${id}`, {
-      method: 'PUT',
-      headers: getHeaders(),
-      body: JSON.stringify(updates),
-    });
-    if (!res.ok) throw new Error('Failed to update task');
-    return res.json();
+    try {
+      const res = await fetch(`${API_URL}/tasks/${id}`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify(updates),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('Update task error:', error);
+      throw error;
+    }
   },
 
   deleteTask: async (id: string): Promise<{ id: string }> => {
-    const res = await fetch(`${API_URL}/tasks/${id}`, {
-      method: 'DELETE',
-      headers: getHeaders(),
-    });
-    if (!res.ok) throw new Error('Failed to delete task');
-    return res.json();
+    try {
+      const res = await fetch(`${API_URL}/tasks/${id}`, {
+        method: 'DELETE',
+        headers: getHeaders(),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('Delete task error:', error);
+      throw error;
+    }
   },
 
   generateTasks: async (goal: string): Promise<Partial<Task>[]> => {
-    const res = await fetch(`${API_URL}/ai/generate-tasks`, {
-      method: 'POST',
-      headers: getHeaders(),
-      body: JSON.stringify({ goal }),
-    });
-    if (!res.ok) throw new Error('Failed to generate tasks');
-    return res.json();
+    try {
+      const res = await fetch(`${API_URL}/ai/generate-tasks`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ goal }),
+      });
+      return await handleResponse(res);
+    } catch (error: any) {
+      console.error('AI generation error:', error);
+      throw error;
+    }
   },
 };
+
