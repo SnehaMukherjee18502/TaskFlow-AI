@@ -17,16 +17,75 @@ export const Route = createFileRoute("/tasks")({
 
 type View = "board" | "list";
 
+const priorities = ['low', 'medium', 'high', 'high', 'medium', 'low'] as const;
+
+const priorityByIndex = (index: number): Task['priority'] => {
+  const priority = priorities[index] ?? 'medium';
+  return (priority.charAt(0).toUpperCase() + priority.slice(1)) as Task['priority'];
+};
+
 function TasksPage() {
   const [view, setView] = useState<View>("board");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [goal, setGoal] = useState("");
+  const [generatorError, setGeneratorError] = useState("");
+  const queryClient = useQueryClient();
 
   const { data: tasks = [], isLoading, isError } = useQuery({
     queryKey: ['tasks'],
     queryFn: api.getTasks,
   });
+
+  const generateMutation = useMutation({
+    mutationFn: async (goalText: string) => {
+      const result = await api.generateTasks(goalText);
+
+      if (!Array.isArray(result.tasks) || result.tasks.length === 0) {
+        throw new Error("No tasks were generated. Try a more specific goal.");
+      }
+
+      await Promise.all(
+        result.tasks.map((title, index) =>
+          api.createTask({
+            title,
+            project: "AI Generated",
+            priority: priorityByIndex(index),
+            status: "Todo",
+            due: "Today",
+            assignee: "Unassigned",
+          })
+        )
+      );
+
+      return result.tasks;
+    },
+    onSuccess: async () => {
+      setGoal("");
+      setGeneratorError("");
+      await queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+    onError: (error: Error) => {
+      setGeneratorError(error.message || "Failed to generate tasks");
+    },
+  });
+
+  const handleGenerateTasks = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmedGoal = goal.trim();
+
+    if (!trimmedGoal) {
+      setGeneratorError("Enter a goal before generating tasks.");
+      return;
+    }
+
+    setGeneratorError("");
+    try {
+      await generateMutation.mutateAsync(trimmedGoal);
+    } catch {
+      // React Query's onError handles the user-facing message.
+    }
+  };
 
   const filtered = useMemo(
     () => tasks.filter(t => t.title.toLowerCase().includes(q.toLowerCase())),
@@ -70,9 +129,6 @@ function TasksPage() {
               <HiOutlineListBullet className="h-4 w-4" />
             </button>
           </div>
-          <button onClick={() => setAiOpen(true)} className="inline-flex items-center gap-2 rounded-xl glass px-4 py-2 text-sm font-medium hover:bg-surface-2 transition text-primary shadow-sm border-primary/20">
-            <HiOutlineSparkles className="h-4 w-4" /> Generate with AI
-          </button>
           <button onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-gradient-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-glow hover:opacity-95 transition">
             <HiOutlinePlus className="h-4 w-4" /> New task
           </button>
@@ -97,6 +153,31 @@ function TasksPage() {
           </motion.div>
         ))}
       </div>
+
+      <MotionCard className="border-border/40 bg-surface/50 shadow-elegant">
+        <form onSubmit={handleGenerateTasks} className="flex flex-col gap-3 md:flex-row md:items-start">
+          <div className="flex-1">
+            <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">AI Task Generator</label>
+            <input
+              value={goal}
+              onChange={(event) => setGoal(event.target.value)}
+              placeholder="Enter a goal, e.g. Build a login system"
+              className="mt-2 w-full rounded-xl bg-surface border border-border/60 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/50"
+            />
+            {generatorError && (
+              <p className="mt-2 text-sm text-destructive">{generatorError}</p>
+            )}
+          </div>
+          <button
+            type="submit"
+            disabled={generateMutation.isPending || !goal.trim()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-primary px-5 py-3 text-sm font-medium text-primary-foreground shadow-glow disabled:opacity-50 hover:opacity-95 transition-all md:mt-6"
+          >
+            <HiOutlineSparkles className="h-4 w-4" />
+            {generateMutation.isPending ? "Generating..." : "Generate with AI"}
+          </button>
+        </form>
+      </MotionCard>
 
       {/* Main Content */}
       {isLoading ? (
@@ -126,7 +207,6 @@ function TasksPage() {
 
       <AnimatePresence>
         {open && <TaskModal onClose={() => setOpen(false)} />}
-        {aiOpen && <AIGeneratorModal onClose={() => setAiOpen(false)} />}
       </AnimatePresence>
     </div>
   );
@@ -429,99 +509,6 @@ function TaskModal({ onClose }: { onClose: () => void }) {
               {createMutation.isPending ? "Creating..." : "Create task"}
             </button>
           </div>
-        </div>
-      </motion.div>
-    </>
-  );
-}
-
-function AIGeneratorModal({ onClose }: { onClose: () => void }) {
-  const [goal, setGoal] = useState("");
-  const queryClient = useQueryClient();
-  
-  const aiMutation = useMutation({
-    mutationFn: (goal: string) => api.generateTasks(goal),
-    onSuccess: async (tasks: Partial<Task>[]) => {
-      // Create all tasks in parallel
-      await Promise.all(tasks.map(t => api.createTask(t)));
-      queryClient.invalidateQueries({ queryKey: ['tasks'] });
-      onClose();
-    },
-  });
-
-  return (
-    <>
-      <motion.div
-        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose}
-        className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"
-      />
-      <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.96 }}
-        transition={{ duration: 0.2 }}
-        className="fixed left-1/2 top-1/2 z-50 w-[min(96%,520px)] -translate-x-1/2 -translate-y-1/2"
-      >
-        <div className="glass-strong rounded-3xl shadow-2xl p-7 border border-border/40 overflow-hidden relative">
-          {/* Animated Background Glow */}
-          <div className="absolute -top-24 -right-24 h-48 w-48 bg-primary/20 blur-[80px] rounded-full pointer-events-none" />
-          
-          <div className="flex items-center justify-between mb-6 relative">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-primary to-cyan grid place-items-center shadow-glow">
-                <HiOutlineSparkles className="h-5 w-5 text-white" />
-              </div>
-              <div>
-                <h3 className="text-xl font-display font-semibold tracking-tight">AI Task Generator</h3>
-                <p className="text-xs text-muted-foreground">Powered by Gemini 1.5 Flash</p>
-              </div>
-            </div>
-            <button onClick={onClose} className="text-muted-foreground hover:text-foreground hover:bg-surface-2 p-1.5 rounded-lg transition-colors"><HiXMark className="h-5 w-5" /></button>
-          </div>
-          
-          <div className="space-y-5 relative">
-            <div>
-              <label className="text-xs font-medium text-muted-foreground uppercase tracking-wider">What's your project goal?</label>
-              <textarea 
-                autoFocus
-                value={goal} onChange={e => setGoal(e.target.value)} 
-                placeholder="e.g., Design a high-converting landing page for a SaaS product..." 
-                rows={4}
-                className="mt-2 w-full rounded-xl bg-surface border border-border/60 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 transition-all placeholder:text-muted-foreground/50 resize-none" 
-              />
-              <p className="mt-2 text-[10px] text-muted-foreground italic">Gemini will break this goal down into 3-6 actionable subtasks for you.</p>
-            </div>
-          </div>
-          
-          <div className="mt-8 flex justify-end gap-3 pt-5 border-t border-border/40 relative">
-            <button onClick={onClose} className="rounded-xl glass px-5 py-2.5 text-sm font-medium hover:bg-surface-2 transition">Cancel</button>
-            <button
-              onClick={() => {
-                if (!goal.trim()) return;
-                aiMutation.mutate(goal);
-              }}
-              disabled={aiMutation.isPending || !goal.trim()}
-              className="rounded-xl bg-gradient-primary px-6 py-2.5 text-sm font-medium text-primary-foreground shadow-glow disabled:opacity-50 hover:opacity-95 transition-all flex items-center gap-2"
-            >
-              {aiMutation.isPending ? (
-                <>
-                  <div className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <HiOutlineSparkles className="h-4 w-4" /> Generate tasks
-                </>
-              )}
-            </button>
-          </div>
-          
-          {aiMutation.isError && (
-            <p className="mt-4 text-center text-xs text-destructive font-medium bg-destructive/10 py-2 rounded-lg">
-              Failed to generate tasks. Please try again.
-            </p>
-          )}
         </div>
       </motion.div>
     </>

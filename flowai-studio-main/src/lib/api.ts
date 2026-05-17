@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'https://taskflow-ai-production-116c.up.railway.app/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 export interface User {
   _id: string;
@@ -17,6 +17,10 @@ export interface Task {
   assignee: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface GenerateTasksResponse {
+  tasks: string[];
 }
 
 const getHeaders = () => {
@@ -148,7 +152,7 @@ export const api = {
     }
   },
 
-  generateTasks: async (goal: string): Promise<Partial<Task>[]> => {
+  generateTasks: async (goal: string): Promise<GenerateTasksResponse> => {
     try {
       const res = await fetch(`${API_URL}/ai/generate-tasks`, {
         method: 'POST',
@@ -157,9 +161,8 @@ export const api = {
       });
       return await handleResponse(res);
     } catch (error: any) {
-      console.error('AI generation error:', error);
+      console.error('Generate tasks error:', error);
       throw error;
     }
   },
 };
-

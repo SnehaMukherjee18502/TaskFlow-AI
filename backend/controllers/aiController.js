@@ -1,90 +1,142 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-const dotenv = require("dotenv");
+const cleanGoal = (goal) => goal.trim().replace(/\s+/g, ' ');
 
-dotenv.config();
+const titleCase = (value) =>
+  value
+    .split(' ')
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+const extractSubject = (goal) => {
+  const withoutLeadingVerb = cleanGoal(goal)
+    .replace(/^(build|create|make|develop|design|launch|implement|set up|setup|plan|write|learn)\s+/i, '')
+    .replace(/[.!?]+$/g, '');
 
-// @desc    Generate subtasks from a goal
+  return withoutLeadingVerb || cleanGoal(goal);
+};
+
+const uniqueTasks = (tasks) => [...new Set(tasks.map((task) => task.trim()).filter(Boolean))];
+
+const buildRuleBasedTasks = (goal) => {
+  const normalizedGoal = cleanGoal(goal).toLowerCase();
+  const subject = extractSubject(goal);
+  const subjectTitle = titleCase(subject);
+
+  const rules = [
+    {
+      keywords: ['login', 'auth', 'authentication', 'jwt', 'signup', 'sign up'],
+      tasks: [
+        'Design login UI',
+        'Create authentication API',
+        'Add JWT login',
+        'Validate user credentials',
+        'Test authentication',
+      ],
+    },
+    {
+      keywords: ['website', 'portfolio', 'landing page', 'web page'],
+      tasks: [
+        `Define requirements for ${subject}`,
+        'Create responsive page layout',
+        'Build core sections and navigation',
+        'Add content and visual assets',
+        'Test the site on mobile and desktop',
+        'Prepare the site for deployment',
+      ],
+    },
+    {
+      keywords: ['app', 'application', 'dashboard', 'system', 'platform'],
+      tasks: [
+        `Map the core workflow for ${subject}`,
+        'Design the main user interface',
+        'Implement the primary data model',
+        'Build the main user actions',
+        'Add validation and error handling',
+        'Test the end-to-end flow',
+      ],
+    },
+    {
+      keywords: ['deploy', 'deployment', 'production', 'release'],
+      tasks: [
+        'Review production configuration',
+        'Set required environment variables',
+        'Build the production bundle',
+        'Run deployment checks',
+        'Deploy to the target environment',
+        'Verify the live release',
+      ],
+    },
+    {
+      keywords: ['learn', 'study', 'practice', 'course'],
+      tasks: [
+        `Define learning goals for ${subject}`,
+        'Collect beginner-friendly resources',
+        'Create a weekly study plan',
+        'Practice with a small project',
+        'Review progress and fill knowledge gaps',
+      ],
+    },
+    {
+      keywords: ['blog', 'article', 'post', 'documentation', 'docs'],
+      tasks: [
+        `Outline the structure for ${subject}`,
+        'Research supporting details',
+        'Write the first draft',
+        'Edit for clarity and flow',
+        'Add examples or visuals',
+        'Publish and review formatting',
+      ],
+    },
+    {
+      keywords: ['organize', 'setup', 'set up', 'office', 'workspace'],
+      tasks: [
+        `List requirements for ${subject}`,
+        'Remove unnecessary items',
+        'Group items by purpose',
+        'Set up the primary workspace',
+        'Label and document the new layout',
+        'Review the setup after one work session',
+      ],
+    },
+  ];
+
+  const matchedRule = rules.find((rule) =>
+    rule.keywords.some((keyword) => normalizedGoal.includes(keyword))
+  );
+
+  const fallbackTasks = [
+    `Clarify the outcome for ${subjectTitle}`,
+    `Break ${subject} into milestones`,
+    'Create an implementation checklist',
+    'Complete the first high-impact step',
+    'Review progress against the goal',
+    'Test and finalize the result',
+  ];
+
+  return uniqueTasks(matchedRule ? matchedRule.tasks : fallbackTasks).slice(0, 6);
+};
+
+// @desc    Generate tasks from a goal using rule-based logic
 // @route   POST /api/ai/generate-tasks
-// @access  Public
-const generateTasks = async (req, res) => {
-  const { goal } = req.body;
-
-  if (!goal) {
-    return res.status(400).json({ message: "Please provide a goal" });
-  }
-
+// @access  Private
+const generateTasks = async (req, res, next) => {
   try {
-    const model = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
+    const { goal } = req.body;
 
-    // Extract a potential project name from the goal (first 2-3 words)
-    const goalWords = goal.split(" ");
-    const inferredProject = goalWords.slice(0, 2).join(" ") || "General";
-
-    const prompt = `
-      You are a task management expert. 
-      Generate 3-6 actionable subtasks for the following goal: "${goal}".
-      
-      Requirements:
-      1. Return ONLY a JSON array of objects.
-      2. Each object must have:
-         - "title": A concise, actionable task description.
-         - "priority": Assign "Critical", "High", "Medium", or "Low" based on the task's importance to achieving the goal.
-         - "project": Use "${inferredProject}" as the project name.
-         - "status": Default to "Todo".
-         - "due": A logical relative due date (e.g., "Today", "Tomorrow", "Next Week", "In 2 weeks"). 
-           - Assign "Today" or "Tomorrow" to high-priority foundational tasks.
-           - Assign "Next Week" or "Soon" to later-stage or lower-priority tasks.
-         - "assignee": Default to "Unassigned".
-      
-      Example Response:
-      [
-        {"title": "Research competitors", "priority": "High", "project": "${inferredProject}", "status": "Todo", "due": "Tomorrow", "assignee": "Unassigned"},
-        {"title": "Draft project proposal", "priority": "Medium", "project": "${inferredProject}", "status": "Todo", "due": "Next Week", "assignee": "Unassigned"}
-      ]
-      
-      Do not include any markdown formatting, backticks, or extra text. Just the raw JSON array.
-    `;
-
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const text = response.text();
-    
-    // Clean potential markdown code blocks if Gemini ignores the "no backticks" instruction
-    const cleanedText = text.replace(/```json|```/g, "").trim();
-    
-    let tasks;
-    try {
-      tasks = JSON.parse(cleanedText);
-    } catch (parseError) {
-      console.error("Failed to parse Gemini response:", text);
-      return res.status(500).json({ 
-        message: "Failed to parse AI response", 
-        error: parseError.message 
-      });
+    if (typeof goal !== 'string' || !goal.trim()) {
+      res.status(400);
+      throw new Error('Please provide a goal');
     }
 
-    // Secondary validation: ensure priority and due dates are present
-    const validatedTasks = tasks.map(task => ({
-      ...task,
-      priority: task.priority || "Medium",
-      due: task.due || "Soon",
-      project: task.project || inferredProject,
-      status: task.status || "Todo",
-      assignee: task.assignee || "Unassigned"
-    }));
+    const tasks = buildRuleBasedTasks(goal);
 
-    res.status(200).json(validatedTasks);
+    res.status(200).json({ tasks });
   } catch (error) {
-    console.error("Gemini AI Error:", error);
-    res.status(500).json({ 
-      message: "AI Generation failed", 
-      error: error.message 
-    });
+    next(error);
   }
 };
 
 module.exports = {
   generateTasks,
+  buildRuleBasedTasks,
 };
