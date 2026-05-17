@@ -46,7 +46,7 @@ Each generated task is automatically assigned realistic priorities.
 
 ### Database
 
-* PostgreSQL
+* Mongodb
 
 ### Authentication
 
